@@ -6,7 +6,7 @@ Project GRACEmaker is a heavily modified and in large parts rewritten version of
 software geared towards support for multi-component materials and graph architectures.
 
 !!! tip "Fast inference without TensorFlow: [grace-runtime](https://github.com/ICAMS/grace-runtime)"
-    For fast, TensorFlow-free inference of GRACE-1L, GRACE-2L and GRACE-3L models (foundation models or fitted models exported to `kokkos.npz`) on CPU, NVIDIA CUDA and AMD HIP, use **[grace-runtime](https://github.com/ICAMS/grace-runtime)** ([manual](https://github.com/ICAMS/grace-runtime/blob/master/docs/index.md)). It provides an ASE calculator (`GRACERuntimeCalculator`), batch processing (`compute_batch`), per-atom UQ (`gamma`), an optional TorchSim adapter, and LAMMPS pair styles (`grace/runtime`, `grace/runtime/kk`).
+    For fast, TensorFlow-free inference of GRACE-1L, GRACE-2L and GRACE-3L models (foundation models or fitted models exported to `kokkos.npz`) on CPU, NVIDIA CUDA and AMD HIP, use **[grace-runtime](https://github.com/ICAMS/grace-runtime)** ([documentation](https://grace-runtime.readthedocs.io/en/latest/)). It provides an ASE calculator (`GRACERuntimeCalculator`), batch processing (`compute_batch`), per-atom UQ (`gamma`), an optional TorchSim adapter, and LAMMPS pair styles (`grace/runtime`, `grace/runtime/kk`).
 
     ```bash
     pip install grace-runtime                       # CPU
@@ -68,7 +68,7 @@ software geared towards support for multi-component materials and graph architec
     with TensorFlow, or with the `grace/3l/kk` LAMMPS Kokkos style.
 
 ## What's next ?
-* !!NEW!! [Fast inference without TensorFlow (grace-runtime)](https://github.com/ICAMS/grace-runtime)
+* !!NEW!! [Fast inference without TensorFlow (grace-runtime)](https://grace-runtime.readthedocs.io/en/latest/)
 * !!NEW!! [Video tutorial](https://www.youtube.com/watch?v=rndnkiu9LGE)
 * [Installation](gracemaker/install.md)
 * [Quick start](gracemaker/quickstart.md)

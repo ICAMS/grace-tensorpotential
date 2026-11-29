@@ -1,6 +1,6 @@
 ## Fast inference without TensorFlow: [grace-runtime](https://github.com/ICAMS/grace-runtime)
 
-For fast inference of GRACE-1L, GRACE-2L and GRACE-3L models (foundation models or fitted models exported to `kokkos.npz`) without TensorFlow, PyTorch or JAX, use **[grace-runtime](https://github.com/ICAMS/grace-runtime)** ([manual](https://github.com/ICAMS/grace-runtime/blob/master/docs/index.md)):
+For fast inference of GRACE-1L, GRACE-2L and GRACE-3L models (foundation models or fitted models exported to `kokkos.npz`) without TensorFlow, PyTorch or JAX, use **[grace-runtime](https://github.com/ICAMS/grace-runtime)** ([documentation](https://grace-runtime.readthedocs.io/en/latest/)):
 
 - **Backends:** standalone CPU, NVIDIA CUDA, and AMD HIP (Kokkos).
 - **Interfaces:** ASE calculator (`GRACERuntimeCalculator`), batch evaluation (`compute_batch`), per-atom UQ (`gamma`), optional TorchSim adapter, and LAMMPS pair styles (`grace/runtime`, `grace/runtime/kk`).
