@@ -4,6 +4,9 @@ GRACE foundation models are pre-trained on large datasets that cover most of the
 You can use them directly in [ASE](quickstart.md#usage-in-ase) and [LAMMPS](quickstart.md#usage-in-lammps),
 or [fine-tune](#fine-tuning-foundation-models) them on your own data.
 
+!!! tip "Fast inference without TensorFlow: [grace-runtime](https://github.com/ICAMS/grace-runtime)"
+    To run GRACE-1L, GRACE-2L and GRACE-3L foundation models without TensorFlow on CPU, NVIDIA CUDA or AMD ROCm — in ASE, batched Python, TorchSim, or LAMMPS (`grace/runtime`, `grace/runtime/kk`) — use **[grace-runtime](https://github.com/ICAMS/grace-runtime)** ([documentation](https://grace-runtime.readthedocs.io/en/latest/)): `pip install grace-runtime` (CPU), `pip install "grace-runtime-cuda12[cublas]"` (NVIDIA), or `pip install grace-runtime-rocm6` (AMD).
+
 !!! note "Use the full model name"
     The tables list the **full names**, for example `GRACE-2L-OMAT-large-ft-E`. Use them
     in `grace_fm(...)`, in `grace_models` and in LAMMPS (the model folder is
@@ -44,6 +47,7 @@ accuracy but cost more time: 1L models are the fastest, 3L models the most accur
   only.
 * **Parallel runs.** `GRACE-2L-OMAT` and `GRACE-2L-OAM` (small, deprecated) cannot be split over several MPI
   ranks with `pair_style grace`. All other models can.
+* **Release dates.** The **Released** column gives the first public release date (`YYYY-MM-DD`) of each model. Later packaging updates and re-exports (UQ, fp32/Kokkos builds, bug fixes) are tracked in the [foundation-model changelog](https://huggingface.co/AMS-ICAMS-RUB/grace-foundation-models/blob/main/CHANGELOG.md).
 
 `grace_models list` shows the same information for every model, and `grace_models info <name>`
 shows it for one model.
@@ -63,14 +67,14 @@ SMAX models use an **element-dependent cutoff** between **5.0 Å and 7.5 Å**.
 The **SMAX-OMAT** models are trained on SMAX and OMat24. They combine the robustness of SMAX with
 the accuracy of OMat24 for energies and forces. They are our general-purpose recommendation.
 
-| Full name | Layers | Size | κSRME | UQ | Kokkos | Training data |
-| :--- | :---: | :--- | :--- | :---: | :---: | :--- |
-| **GRACE-2L-SMAX-OMAT-medium** | 2L | medium | 0.197 | ✓ | ✓ | SMAX + OMat24 |
-| **GRACE-2L-SMAX-OMAT-large** | 2L | large | 0.191 | ✓ | ✓ | SMAX + OMat24 |
-| GRACE-2L-SMAX-medium | 2L | medium | 0.469 | ✓ | ✓ | SMAX |
-| GRACE-2L-SMAX-large | 2L | large | 0.444 | ✓ | ✓ | SMAX |
-| **GRACE-1L-SMAX-OMAT-large** | 1L | large | 0.338 | ✓ | ✓ | SMAX + OMat24 |
-| GRACE-1L-SMAX-large | 1L | large | 0.696 | ✓ | ✓ | SMAX |
+| Full name | Layers | Size | κSRME | UQ | Kokkos | Released | Training data |
+| :--- | :---: | :--- | :--- | :---: | :---: | :---: | :--- |
+| **GRACE-2L-SMAX-OMAT-medium** | 2L | medium | 0.197 | ✓ | ✓ | 2026-03-02 | SMAX + OMat24 |
+| **GRACE-2L-SMAX-OMAT-large** | 2L | large | 0.191 | ✓ | ✓ | 2026-03-02 | SMAX + OMat24 |
+| GRACE-2L-SMAX-medium | 2L | medium | 0.469 | ✓ | ✓ | 2026-03-02 | SMAX |
+| GRACE-2L-SMAX-large | 2L | large | 0.444 | ✓ | ✓ | 2026-03-02 | SMAX |
+| **GRACE-1L-SMAX-OMAT-large** | 1L | large | 0.338 | ✓ | ✓ | 2026-03-02 | SMAX + OMat24 |
+| GRACE-1L-SMAX-large | 1L | large | 0.696 | ✓ | ✓ | 2026-03-02 | SMAX |
 
 All SMAX models also have an `-fp64` variant.
 
@@ -82,20 +86,20 @@ These models are trained on the [OMat24](https://huggingface.co/datasets/fairche
 dataset. The `-ft-E` models are the `-base` models, fine-tuned with more weight on energies. All
 use a fixed **6 Å cutoff**.
 
-| Full name | Layers | Size | κSRME | UQ | Kokkos | Notes |
-| :--- | :---: | :--- | :--- | :---: | :---: | :--- |
-| **GRACE-3L-OMAT-large** | 3L | large | 0.141 | ✓ | ✓ | fp32 only |
-| GRACE-2L-OMAT-large-base | 2L | large | **0.165** | ✓ | ✓ | base |
-| **GRACE-2L-OMAT-large-ft-E** | 2L | large | 0.186 | ✓ | ✓ | fine-tuned on energies |
-| GRACE-2L-OMAT-medium-base | 2L | medium | 0.212 | ✓ | ✓ | base |
-| **GRACE-2L-OMAT-medium-ft-E** | 2L | medium | 0.217 | ✓ | ✓ | fine-tuned on energies |
-| GRACE-2L-OMAT | 2L | small | 0.288 | — | — | **deprecated**; fp64 only; no MPI split |
-| GRACE-1L-OMAT-large-base | 1L | large | **0.354** | ✓ | ✓ | base |
-| **GRACE-1L-OMAT-large-ft-E** | 1L | large | 0.383 | ✓ | ✓ | fine-tuned on energies |
-| GRACE-1L-OMAT-medium-base | 1L | medium | 0.380 | ✓ | ✓ | base |
-| **GRACE-1L-OMAT-medium-ft-E** | 1L | medium | 0.417 | ✓ | ✓ | fine-tuned on energies |
-| GRACE-1L-OMAT | 1L | small | 0.398 | — | — | **deprecated**; fp64 only |
-| GRACE-FS-OMAT | FS | small | — | — | — | **deprecated**; Finnis-Sinclair-like local model; fp64 only |
+| Full name | Layers | Size | κSRME | UQ | Kokkos | Released | Notes |
+| :--- | :---: | :--- | :--- | :---: | :---: | :---: | :--- |
+| **GRACE-3L-OMAT-large** | 3L | large | 0.141 | ✓ | ✓ | 2026-07-07 | fp32 only |
+| GRACE-2L-OMAT-large-base | 2L | large | **0.165** | ✓ | ✓ | 2025-08-26 | base |
+| **GRACE-2L-OMAT-large-ft-E** | 2L | large | 0.186 | ✓ | ✓ | 2025-08-26 | fine-tuned on energies |
+| GRACE-2L-OMAT-medium-base | 2L | medium | 0.212 | ✓ | ✓ | 2025-08-26 | base |
+| **GRACE-2L-OMAT-medium-ft-E** | 2L | medium | 0.217 | ✓ | ✓ | 2025-08-26 | fine-tuned on energies |
+| GRACE-2L-OMAT | 2L | small | 0.288 | — | — | 2025-03-10 | **deprecated**; fp64 only; no MPI split |
+| GRACE-1L-OMAT-large-base | 1L | large | **0.354** | ✓ | ✓ | 2025-08-26 | base |
+| **GRACE-1L-OMAT-large-ft-E** | 1L | large | 0.383 | ✓ | ✓ | 2025-08-26 | fine-tuned on energies |
+| GRACE-1L-OMAT-medium-base | 1L | medium | 0.380 | ✓ | ✓ | 2025-08-26 | base |
+| **GRACE-1L-OMAT-medium-ft-E** | 1L | medium | 0.417 | ✓ | ✓ | 2025-08-26 | fine-tuned on energies |
+| GRACE-1L-OMAT | 1L | small | 0.398 | — | — | 2025-03-10 | **deprecated**; fp64 only |
+| GRACE-FS-OMAT | FS | small | — | — | — | 2025-03-10 | **deprecated**; Finnis-Sinclair-like local model; fp64 only |
 
 ## OAM models {#oam-models}
 
@@ -108,16 +112,16 @@ together with the
 dataset (1.58M structures). All use a fixed **6 Å cutoff**. The larger models have `-ft-AM` in
 their full name.
 
-| Full name | Layers | Size | F1 | κSRME | UQ | Kokkos | Notes |
-| :--- | :---: | :--- | :--- | :--- | :---: | :---: | :--- |
-| **GRACE-3L-OMAT-large-ft-AM** | 3L | large | 0.925 | **0.121** | ✓ | ✓ | fp32 only |
-| **GRACE-2L-OMAT-large-ft-AM** | 2L | large | 0.889 | **0.168** | ✓ | ✓ | |
-| GRACE-2L-OMAT-medium-ft-AM | 2L | medium | 0.881 | 0.200 | ✓ | ✓ | |
-| GRACE-2L-OAM | 2L | small | 0.880 | 0.294 | — | — | **deprecated**; fp64 only; no MPI split |
-| **GRACE-1L-OMAT-large-ft-AM** | 1L | large | 0.815 | **0.377** | ✓ | ✓ | |
-| GRACE-1L-OMAT-medium-ft-AM | 1L | medium | 0.800 | 0.411 | ✓ | ✓ | |
-| GRACE-1L-OAM | 1L | small | 0.824 | 0.516 | — | — | **deprecated**; fp64 only |
-| GRACE-FS-OAM | FS | small | — | — | — | — | **deprecated**; Finnis-Sinclair-like local model; fp64 only |
+| Full name | Layers | Size | F1 | κSRME | UQ | Kokkos | Released | Notes |
+| :--- | :---: | :--- | :--- | :--- | :---: | :---: | :---: | :--- |
+| **GRACE-3L-OMAT-large-ft-AM** | 3L | large | 0.925 | **0.121** | ✓ | ✓ | 2026-07-07 | fp32 only |
+| **GRACE-2L-OMAT-large-ft-AM** | 2L | large | 0.889 | **0.168** | ✓ | ✓ | 2025-08-26 | |
+| GRACE-2L-OMAT-medium-ft-AM | 2L | medium | 0.881 | 0.200 | ✓ | ✓ | 2025-08-26 | |
+| GRACE-2L-OAM | 2L | small | 0.880 | 0.294 | — | — | 2025-02-05 | **deprecated**; fp64 only; no MPI split |
+| **GRACE-1L-OMAT-large-ft-AM** | 1L | large | 0.815 | **0.377** | ✓ | ✓ | 2025-08-26 | |
+| GRACE-1L-OMAT-medium-ft-AM | 1L | medium | 0.800 | 0.411 | ✓ | ✓ | 2025-08-26 | |
+| GRACE-1L-OAM | 1L | small | 0.824 | 0.516 | — | — | 2025-02-05 | **deprecated**; fp64 only |
+| GRACE-FS-OAM | FS | small | — | — | — | — | 2025-03-10 | **deprecated**; Finnis-Sinclair-like local model; fp64 only |
 
 ## Short and old names {#short-and-old-names}
 
