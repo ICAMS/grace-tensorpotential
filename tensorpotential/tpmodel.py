@@ -746,7 +746,6 @@ class TPModel(tf.Module):
         self.instructions_specs = {}
 
         self.param_dtype = tf.float32
-        self._variables_to_train = None
         self._aux_compute_sigs = {}
         self._aux_tf_funcs = {}
 
@@ -805,11 +804,9 @@ class TPModel(tf.Module):
 
     @property
     def variables_to_train(self):
-        self._variables_to_train = []
-        for var in self.trainable_variables:
-            if not hasattr(var, "_trainable") or (var._trainable):
-                self._variables_to_train.append(var)
-        return self._variables_to_train
+        # Do not checkpoint a second, positional alias of the weights: changing
+        # the training selection would map those positions to different tensors.
+        return [v for v in self.trainable_variables if getattr(v, "_trainable", True)]
 
     @property
     def train_specs(self):

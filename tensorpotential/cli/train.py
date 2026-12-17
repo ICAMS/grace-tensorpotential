@@ -621,7 +621,13 @@ def train_adam(
         log.info(
             f"Switching loss weights to {new_loss_params}, because current loaded epoch ({tp.epoch}) >= {loss_weights_switch} (switch epoch)"
         )
-        tp.loss_function.set_loss_component_params(new_loss_params)
+        tp.loss_function.set_loss_component_params(
+            {
+                key: value
+                for key, value in new_loss_params.items()
+                if key not in ("learning_rate", "learning_rate_reduction_factor")
+            }
+        )
         best_test_loss = 1e99
         if isinstance(lr_scheduler, CustomReduceLROnPlateau):
             log.info("Reset best metric for CustomReduceLROnPlateau")
@@ -684,6 +690,10 @@ def train_adam(
             final_train_metrics["lr_epoch_end"] = float(
                 tp.optimizer.learning_rate.numpy()
             )
+            if tp.l2sp is not None:
+                final_train_metrics["l2sp_squared_distance"] = float(
+                    tp.l2sp.squared_distance(tp.model.variables_to_train).numpy()
+                )
             # TODO: compute per-group metrics from train_agg_concat_per_structure_metrics and train_grouping_df
             if train_grouping_df is not None:
                 compute_per_group_metrics(
@@ -928,6 +938,13 @@ def train_bfgs(
             n_batches=len(train_ds),
             normalization_spec=metrics_norm_spec,
         )
+        if tp.l2sp is not None:
+            penalty, gradient = tp.l2sp.penalty_and_gradient(tp.model.variables_to_train)
+            tot_loss += float(penalty.numpy())
+            tot_jac += gradient.numpy()
+            final_train_metrics["l2sp_squared_distance"] = float(
+                tp.l2sp.squared_distance(tp.model.variables_to_train).numpy()
+            )
         return tot_loss, tot_jac
 
     def callback(x):
@@ -1003,6 +1020,9 @@ def train_bfgs(
     optimizer_options = fit_config.get(
         "opt_params", {"gtol": 1e-8, "disp": False, "maxcor": 200, "iprint": -1}
     )
+    if tp.l2sp is not None:
+        optimizer_options = dict(optimizer_options)
+        optimizer_options.pop("weight_decay", None)
     optimizer_options["maxiter"] = epochs
     log.info(f"Optimization options: {optimizer_options}")
     res_opt = minimize(

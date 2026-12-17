@@ -125,6 +125,7 @@ fit:
   scheduler_params: { minimum_learning_rate: 1.0e-4 }
   # reset_optimizer: False      # reset the optimizer state after loading a checkpoint
   # reset_epoch_and_step: False # reset the epoch and step counters stored in the checkpoint
+  # l2sp: False                # regularize towards pretrained weights using opt_params.weight_decay
 
   batch_size: 32                # default 8; important for Adam, ignored by (L-)BFGS
   test_batch_size: 200          # default 1: set it
@@ -150,6 +151,8 @@ fit:
   # normalize_weights: False            # normalize per-structure weights to sum to one
   # normalize_force_per_structure: False  # divide force weights by the number of atoms
 ```
+
+For `fit.l2sp`, see [L2-SP fine-tuning](foundation.md#l2sp-fine-tuning).
 
 ## Train and test split
 

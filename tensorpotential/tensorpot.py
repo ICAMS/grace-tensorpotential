@@ -8,6 +8,7 @@ import tempfile
 
 import tensorflow as tf
 
+from tensorpotential.l2sp import L2SP
 from tensorpotential.loss import LossFunction
 from tensorpotential.metrics import ComputeMetrics
 from tensorpotential.tpmodel import (
@@ -75,6 +76,8 @@ class TensorPotential:
             strategy = tf.distribute.get_strategy()
         self.strategy = strategy
         self.fit_config = fit_config or {}
+        if not isinstance(self.fit_config.get("l2sp", False), bool):
+            raise ValueError("fit.l2sp must be a boolean")
         self.global_batch_size = global_batch_size
         self.global_test_batch_size = global_test_batch_size or self.global_batch_size
         self.loss_function = loss_function
@@ -90,6 +93,7 @@ class TensorPotential:
         self.checkpoint_dir = os.path.join(self.output_dir, "checkpoints")
         self.checkpoint_prefix = os.path.join(self.checkpoint_dir, "checkpoint")
         self.optimizer = None
+        self.l2sp = None
         self.loss_norm_by_batch_size = loss_norm_by_batch_size
 
         self.stop_training = False
@@ -104,6 +108,18 @@ class TensorPotential:
                 param_dtype=self.param_dtype,
                 input_signature_float_dtype=self.float_dtype,
             )
+            if self.fit_config.get("l2sp", False):
+                trainable_names = self.fit_config.get("trainable_variable_names")
+                if trainable_names:
+                    if not isinstance(trainable_names, list):
+                        raise ValueError("trainable_variable_names must be a list")
+                    self.model.set_trainable_variables(trainable_names, verbose=True)
+                self.l2sp = L2SP(
+                    self.model.variables_to_train,
+                    self.fit_config.get("opt_params", {}).get("weight_decay"),
+                    self.fit_config.get("optimizer", "Adam"),
+                    use_ema=self.fit_config.get("opt_params", {}).get("use_ema", False),
+                )
             if self.loss_function is not None:
                 self.loss_function.build(self.float_dtype)
             if self.regularization_loss is not None:
@@ -120,13 +136,18 @@ class TensorPotential:
                 # TODO:
                 # self.model.decorate_compute_function(float_dtype = self.float_dtype, jit_compile = jit_compile)
 
-            opt = self.fit_config.get("optimizer")
+            opt = self.fit_config.get(
+                "optimizer", "Adam" if self.l2sp is not None else None
+            )
             if opt == "Adam":
-                self.optimizer = tf.keras.optimizers.Adam(
-                    **self.fit_config.get(
+                opt_params = dict(
+                    self.fit_config.get(
                         "opt_params", {"learning_rate": 0.01, "amsgrad": True}
-                    ),
+                    )
                 )
+                if self.l2sp is not None:
+                    opt_params["weight_decay"] = None
+                self.optimizer = tf.keras.optimizers.Adam(**opt_params)
                 self._setup_weight_decay_exclusions()
                 try:
                     self.use_ema = self.fit_config["opt_params"]["use_ema"]
@@ -177,6 +198,8 @@ class TensorPotential:
         }
         if self.optimizer and with_optimizer:
             trackable_objs["optimizer"] = self.optimizer
+        if self.l2sp is not None:
+            trackable_objs["l2sp"] = self.l2sp
         logging.info(
             f"Setting checkpoint with trackable objects: {trackable_objs.keys()}"
         )
@@ -304,18 +327,58 @@ class TensorPotential:
         irrelevant and a strict object match must not fail on checkpoints from
         older fits that never wrote a given auxiliary trackable.
         """
+        restarting = checkpoint_name is None
         if checkpoint_name is None:
             checkpoint_name = self.checkpoint_prefix + suffix
         if os.path.exists(f"{os.path.join(checkpoint_name)}.index"):
+            initialize_l2sp = False
+            if not model_only:
+                reader = tf.train.load_checkpoint(checkpoint_name)
+                has_l2sp = any(
+                    key.startswith("l2sp/") for key in reader.get_variable_to_shape_map()
+                )
+                if self.l2sp is not None:
+                    if has_l2sp:
+                        self.l2sp.validate_checkpoint(reader)
+                    elif self.l2sp.initialized or restarting:
+                        raise ValueError(
+                            "Cannot resume L2-SP: checkpoint has no reference weights"
+                        )
+                    else:
+                        # A pretrained checkpoint starts a fresh fine-tuning run.
+                        # Its optimizer slots may refer to a different parameter selection.
+                        initialize_l2sp = True
+                elif (
+                    has_l2sp
+                    and self.fit_config.get("optimizer") in ("Adam", "BFGS", "L-BFGS-B")
+                    and not expect_partial
+                ):
+                    raise ValueError("Resuming an L2-SP checkpoint requires fit.l2sp: true")
             ckpt = (
                 tf.train.Checkpoint(model=self.model)
-                if model_only
+                if model_only or initialize_l2sp
                 else self.checkpoint
             )
             with self.strategy.scope():
                 status = ckpt.read(checkpoint_name)
-                if expect_partial:
+                if expect_partial or initialize_l2sp:
                     status.expect_partial()
+                if self.l2sp is not None and not model_only:
+                    if self.optimizer is not None:
+                        # Build slots now so deferred restores, including EMA,
+                        # complete before prepare_for_training swaps weights.
+                        self.optimizer.build(self.model.variables_to_train)
+                    try:
+                        status.assert_existing_objects_matched()
+                    except AssertionError as exc:
+                        raise ValueError(
+                            "Cannot initialize L2-SP: incomplete pretrained model"
+                            if initialize_l2sp
+                            else "Cannot resume L2-SP: incomplete model or training state"
+                        ) from exc
+                    if initialize_l2sp:
+                        self.l2sp.capture(self.model.variables_to_train)
+                    self.l2sp.initialized = True
             if assert_consumed:
                 status.assert_consumed()
             elif assert_existing_objects_matched:
@@ -342,6 +405,8 @@ class TensorPotential:
         from the intra-epoch save closure) from an epoch-boundary save
         (default). All other call sites inherit False.
         """
+        if self.l2sp is not None:
+            self.l2sp.require_initialized()
         self.checkpoint.intra_epoch_save.assign(bool(is_mid_epoch))
         checkpoint_name = checkpoint_name or (self.checkpoint_prefix + suffix)
         with _chief_or_discardable_path(checkpoint_name, self.strategy) as write_name:
@@ -573,6 +638,14 @@ class TensorPotential:
             }
         )
         result.update(metrics)
+        if self.l2sp is not None:
+            self.optimizer.build(self.model.variables_to_train)
+            # Keras otherwise refreshes a LearningRateSchedule only inside
+            # apply_gradients, after our decay has already used the old value.
+            self.optimizer._compute_current_learning_rate()
+            self.l2sp.apply_decay(
+                gradients, self.model.variables_to_train, self.optimizer.learning_rate
+            )
         self.optimizer.apply_gradients(zip(gradients, self.model.variables_to_train))
         for k, v in losses_dict.items():
             result[f"loss_component/{k}/train"] = v
@@ -796,6 +869,8 @@ class TensorPotential:
         self.reset_optimizer()
 
     def set_trainable_variables(self, only_trainable_names, verbose=False):
+        if self.l2sp is not None:
+            raise ValueError("Set trainable_variable_names before initializing L2-SP")
         with self.strategy.scope():
             self.model.set_trainable_variables(
                 only_trainable_names=only_trainable_names, verbose=verbose

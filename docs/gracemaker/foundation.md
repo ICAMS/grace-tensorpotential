@@ -291,6 +291,56 @@ To see all weight names of a model, print its summary:
 grace_utils -p ~/.cache/grace/checkpoints/<MODEL-NAME>/model.yaml summary -v 1
 ```
 
+### L2-SP fine-tuning {#l2sp-fine-tuning}
+
+L2-SP regularizes trainable weights towards their pretrained values to help reduce
+overfitting and forgetting on small datasets, as studied by
+[Grandel et al.](https://doi.org/10.1038/s41524-026-02338-w).
+Combine it with [freezing](#frozen-weights-fine-tuning) to keep unselected weights
+fixed while regularizing the weights that are allowed to change.
+
+Add these settings to an existing fine-tuning input, keeping its other optimizer,
+learning-rate and loss settings:
+
+```yaml
+fit:
+  l2sp: True
+  opt_params:
+    weight_decay: 0.01   # illustrative; tune for your dataset
+```
+
+L2-SP is off by default. `weight_decay` must be finite and non-negative; zero
+disables the pull towards the reference. All weights selected by
+`trainable_variable_names` are regularized; omit it to train and regularize all
+trainable weights.
+
+* **Adam:** replaces decay towards zero with the decoupled update
+  `-learning_rate * weight_decay * (weight - reference)`, before Adam and EMA updates.
+* **BFGS / L-BFGS-B:** L2-SP adds
+  `weight_decay / 2 * sum((weight - reference)**2)` and its gradient once per
+  full-dataset objective evaluation. Its effective scale differs from Adam's decay.
+
+`loss.l2_reg` remains a separate penalty towards zero. Logged training and test
+losses exclude L2-SP. `train_metrics.yaml` reports `l2sp_squared_distance`: the sum
+of squared differences from the reference at epoch end, using EMA weights when enabled.
+
+References are captured from pretrained weights after any element reduction and
+preserved in training checkpoints. To resume, replace the entire `potential`
+section with the saved architecture (adjust the seed):
+
+```yaml
+potential:
+  filename: seed/42/model.yaml
+```
+
+Run `gracemaker -rl`, keeping L2-SP enabled and the optimizer, EMA setting,
+coefficient and parameter selection unchanged.
+
+**Reference:** Grandel, J., Benner, P. & George, J. *Targeted fine-tuning of
+machine-learning interatomic potentials for phonons and phase transitions.*
+npj Computational Materials **12**, 354 (2026).
+[doi:10.1038/s41524-026-02338-w](https://doi.org/10.1038/s41524-026-02338-w).
+
 ### Uncertainty of the fine-tuned model {#uq-after-fine-tuning}
 
 Fine-tuning changes the weights, so the CALM artifact of the foundation model does not apply

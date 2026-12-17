@@ -616,7 +616,7 @@ def main(argv=None, strategy=None, strategy_desc=""):
 
     tp = TensorPotential(
         potential=pot,
-        fit_config=fit_config,
+        fit_config={**fit_config, "l2sp": False} if args_parse.save_model else fit_config,
         global_batch_size=global_batch_size,
         global_test_batch_size=global_test_batch_size,
         loss_function=model_fns.loss_fn,
@@ -674,7 +674,9 @@ def main(argv=None, strategy=None, strategy_desc=""):
     #     )
     #     save_instructions_dict(target_potential_file_name, tp.model.instructions)
 
-    if fit_config.get("trainable_variable_names"):
+    if tp.l2sp is not None:
+        tp.l2sp.require_initialized()
+    elif fit_config.get("trainable_variable_names"):
         trainable_names = fit_config["trainable_variable_names"]
         assert isinstance(trainable_names, list), "trainable_names must be a list"
         log.info(f"Set trainable variable names: {trainable_names}")
